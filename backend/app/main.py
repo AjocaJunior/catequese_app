@@ -29,6 +29,7 @@ from app.routers import (
     relatorios,
     pessoas,
     sector_membros,
+    vigilias,
 )
 
 settings = get_settings()
@@ -65,6 +66,7 @@ app.include_router(retiros.router)
 app.include_router(eventos.router)
 app.include_router(sectores.router)
 app.include_router(sector_membros.router)
+app.include_router(vigilias.router)
 app.include_router(ministerios.router)
 app.include_router(fotos.router)
 app.include_router(caixa.router)

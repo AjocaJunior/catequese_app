@@ -41,6 +41,8 @@ class _SectorPresencasScreenState extends State<SectorPresencasScreen> {
   }
 
   Future<void> _carregar() async {
+    // Pode ser chamado depois de um pedido longo; se o ecrã já foi fechado, não faz nada
+    if (!mounted) return;
     setState(() {
       _carregando = true;
       _erro = null;
@@ -66,7 +68,7 @@ class _SectorPresencasScreenState extends State<SectorPresencasScreen> {
       lastDate: DateTime(agora.year, agora.month, agora.day).add(const Duration(days: 30)),
       helpText: 'Data do encontro',
     );
-    if (escolhida == null) return;
+    if (escolhida == null || !mounted) return;
     setState(() => _data = DateTime(escolhida.year, escolhida.month, escolhida.day));
     await _carregar();
   }

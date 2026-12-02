@@ -8,15 +8,16 @@ from openpyxl import load_workbook
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
-from app.core.ano_letivo import obter_ano_letivo_atual
+from app.core.ano_letivo import obter_ano_letivo_atual, sincronizar_atribuicoes_fase
 from app.core.auditoria import registar
+from app.core.catequista_helpers import construir_catequista_completo
 from app.core.database import get_database
 from app.core.deps import get_catequista_com_acesso, get_current_admin
 from app.core.mongo_utils import object_id_or_404
 from app.core.permissoes import garantir_acesso_fase
 from app.models.auditoria import AcaoAuditoria
 from app.models.caixa import CATEGORIAS_MATRICULA
-from app.models.catequista import CatequistaOut
+from app.models.catequista import CatequistaOut, TornarCatequistaRequest
 from app.models.pessoa import PessoaOut
 from app.models.catequisando import (
     CatequisandoCreate,
@@ -539,6 +540,65 @@ async def crismar_catequisando(
 
     await registar(db, admin, AcaoAuditoria.ATUALIZAR, "Catequisando", catequisando_id, f"Marcou '{doc['nome']}' como Crismado(a)")
     return await _to_out(db, doc, fase["nome"] if fase else "Fase desconhecida", sector_nome)
+
+
+@router.post("/{catequisando_id}/tornar-catequista", response_model=CatequistaOut)
+async def tornar_catequista(
+    catequisando_id: str,
+    dados: TornarCatequistaRequest,
+    db: AsyncIOMotorDatabase = Depends(get_database),
+    admin: CatequistaOut = Depends(get_current_admin),
+):
+    """Um catequisando crismado passa a catequista: liga-se a sua conta à ficha
+    e, se for pedido, atribui-se logo a fases. A ficha não é copiada nem
+    alterada — continua a ser o histórico dele como catequisando."""
+    cat = await db.catequisandos.find_one({"_id": object_id_or_404(catequisando_id)})
+    if cat is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Catequisando não encontrado")
+    if (cat.get("situacao") or SituacaoCatequisando.ATIVO.value) != SituacaoCatequisando.CRISMADO.value:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Só catequisandos crismados podem passar a catequistas",
+        )
+
+    conta_oid = object_id_or_404(dados.catequista_id)
+    conta = await db.catequistas.find_one({"_id": conta_oid})
+    if conta is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A conta indicada não existe")
+    if conta.get("catequisando_id") and conta["catequisando_id"] != catequisando_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Esta conta já está ligada à ficha de outro catequisando",
+        )
+    outra = await db.catequistas.find_one({"catequisando_id": catequisando_id, "_id": {"$ne": conta_oid}})
+    if outra is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Esta ficha já está ligada à conta de '{outra['nome']}'",
+        )
+
+    fases: list[dict] = []
+    for fid in dict.fromkeys(dados.fase_ids):  # sem repetidos, mantém a ordem
+        fase = await db.fases.find_one({"_id": object_id_or_404(fid)})
+        if fase is None:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uma das fases indicadas não existe")
+        fases.append(fase)
+
+    await db.catequistas.update_one({"_id": conta_oid}, {"$set": {"catequisando_id": catequisando_id}})
+    for fase in fases:
+        ids = list(fase.get("catequista_ids") or [])
+        if dados.catequista_id not in ids:
+            ids.append(dados.catequista_id)
+            await db.fases.update_one({"_id": fase["_id"]}, {"$set": {"catequista_ids": ids}})
+        await sincronizar_atribuicoes_fase(db, str(fase["_id"]), ids)
+
+    detalhe = f"Passou '{cat['nome']}' (crismado) a catequista, ligado à conta de '{conta['nome']}'"
+    if fases:
+        detalhe += " e atribuído a: " + ", ".join(f["nome"] for f in fases)
+    await registar(db, admin, AcaoAuditoria.ATUALIZAR, "Catequisando", catequisando_id, detalhe)
+
+    conta = await db.catequistas.find_one({"_id": conta_oid})
+    return await construir_catequista_completo(db, conta)
 
 
 @router.post("/{catequisando_id}/reativar", response_model=CatequisandoOut)

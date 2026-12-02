@@ -6,12 +6,15 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/catequisando.dart';
+import '../models/catequista.dart';
 import '../models/pessoa.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../services/catequista_service.dart';
 import '../services/catequisando_service.dart';
 import '../utils/partilha_helper.dart';
 import '../utils/whatsapp_helper.dart';
+import 'tornar_catequista_dialog.dart';
 
 class CatequisandoDetalheScreen extends StatefulWidget {
   final Catequisando catequisando;
@@ -29,6 +32,9 @@ class _CatequisandoDetalheScreenState extends State<CatequisandoDetalheScreen> {
   bool _imprimindo = false;
   bool _partilhando = false;
 
+  /// Conta de catequista ligada a esta ficha (só se carrega para administradores)
+  Catequista? _contaCatequista;
+
   bool get _isAdmin => context.read<AuthService>().catequista?.isAdmin ?? false;
 
   @override
@@ -36,6 +42,7 @@ class _CatequisandoDetalheScreenState extends State<CatequisandoDetalheScreen> {
     super.initState();
     _catequisando = widget.catequisando;
     _carregarHistorico();
+    _carregarContaCatequista();
   }
 
   Future<void> _carregarHistorico() async {
@@ -117,6 +124,44 @@ class _CatequisandoDetalheScreenState extends State<CatequisandoDetalheScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     } finally {
       if (mounted) setState(() => _partilhando = false);
+    }
+  }
+
+  /// Procura a conta de catequista ligada a esta ficha (se já passou a catequista).
+  Future<void> _carregarContaCatequista() async {
+    if (!_isAdmin || _catequisando.situacao != SituacaoCatequisando.crismado) return;
+    try {
+      final contas = await CatequistaService(context.read<AuthService>().token).listar();
+      if (!mounted) return;
+      final ligadas = contas.where((c) => c.catequisandoId == _catequisando.id).toList();
+      setState(() => _contaCatequista = ligadas.isEmpty ? null : ligadas.first);
+    } catch (_) {
+      // informação acessória: se falhar, a ficha continua a funcionar sem ela
+    }
+  }
+
+  Future<void> _tornarCatequista() async {
+    final token = context.read<AuthService>().token;
+    final escolha = await showDialog<EscolhaTornarCatequista>(
+      context: context,
+      builder: (_) => TornarCatequistaDialog(catequisando: _catequisando, token: token),
+    );
+    if (escolha == null || !mounted) return;
+    try {
+      final conta = await CatequisandoService(token).tornarCatequista(
+        _catequisando.id,
+        escolha.catequistaId,
+        escolha.faseIds,
+      );
+      if (!mounted) return;
+      setState(() => _contaCatequista = conta);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${_catequisando.nome} passou a catequista (conta de ${conta.nome})')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e is ApiException ? e.message : 'Ocorreu um erro';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
   }
 
@@ -388,6 +433,12 @@ class _CatequisandoDetalheScreenState extends State<CatequisandoDetalheScreen> {
               tooltip: c.situacao == SituacaoCatequisando.crismado ? 'Reativar' : 'Marcar como Crismado',
               onPressed: _alternarCrismado,
             ),
+          if (isAdmin && c.situacao == SituacaoCatequisando.crismado && _contaCatequista == null)
+            IconButton(
+              icon: const Icon(Icons.badge_outlined),
+              tooltip: 'Tornar catequista',
+              onPressed: _tornarCatequista,
+            ),
           if (isAdmin)
             IconButton(
               icon: Icon(c.situacao == SituacaoCatequisando.transferido ? Icons.print_outlined : Icons.moving_outlined),
@@ -455,6 +506,12 @@ class _CatequisandoDetalheScreenState extends State<CatequisandoDetalheScreen> {
                 children: [
                   _linha('Fase', c.faseNome),
                   if (c.situacao == SituacaoCatequisando.crismado) _linha('Situação', 'Crismado'),
+                  if (_contaCatequista != null)
+                    _linha(
+                      'Catequista',
+                      'Conta de ${_contaCatequista!.nome}'
+                      '${_contaCatequista!.temFaseAtribuida ? '' : ' (ainda sem fase atribuída)'}',
+                    ),
                   if (c.situacao == SituacaoCatequisando.transferido) _linha('Situação', 'Transferido'),
                   if (c.genero != null) _linha('Género', c.genero!.rotulo),
                   if (c.dataNascimento != null) _linha('Data de nascimento', _formatarData(c.dataNascimento!)),

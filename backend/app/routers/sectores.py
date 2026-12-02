@@ -8,7 +8,7 @@ from app.core.auditoria import registar
 from app.core.database import get_database
 from app.core.deps import get_current_admin, get_current_catequista
 from app.core.mongo_utils import object_id_or_404
-from app.core.permissoes import ids_responsaveis
+from app.core.permissoes import ids_responsaveis, regista_participantes_vigilia
 from app.models.auditoria import AcaoAuditoria
 from app.models.catequista import CatequistaOut
 from app.models.sector import ResponsavelSectorOut, SectorCreate, SectorOut, SectorUpdate
@@ -68,6 +68,7 @@ async def _to_out(db: AsyncIOMotorDatabase, doc: dict) -> SectorOut:
         responsavel_catequista_id=(ids_responsaveis(doc) or [None])[0],
         responsaveis_ids=ids_responsaveis(doc),
         responsaveis=await _responsaveis_out(db, ids_responsaveis(doc)),
+        regista_vigilias=regista_participantes_vigilia(doc),
         criado_em=doc["criado_em"],
     )
 
@@ -80,6 +81,11 @@ async def criar_sector(
 ):
     if dados.ministerio_id:
         await _ministerio_nome_ou_erro(db, dados.ministerio_id)
+    if dados.regista_vigilias is not None and not catequista.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Só administradores podem definir qual sector regista os participantes das vigílias",
+        )
     pedidos = list(dados.responsaveis_ids or [])
     if dados.responsavel_catequista_id:
         pedidos.append(dados.responsavel_catequista_id)
@@ -102,6 +108,8 @@ async def criar_sector(
         "responsaveis_ids": responsaveis_ids,
         "criado_em": datetime.now(timezone.utc),
     }
+    if dados.regista_vigilias is not None:
+        doc["regista_vigilias"] = dados.regista_vigilias
     result = await db.sectores.insert_one(doc)
     doc["_id"] = result.inserted_id
     await registar(db, catequista, AcaoAuditoria.CRIAR, "Sector", str(result.inserted_id), f"Criou o sector '{doc['nome']}'")
@@ -131,6 +139,14 @@ async def atualizar_sector(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Só administradores podem definir os responsáveis do sector",
+        )
+
+    if update_doc.get("regista_vigilias") is None:
+        update_doc.pop("regista_vigilias", None)  # null = não alterar
+    elif not catequista.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Só administradores podem definir qual sector regista os participantes das vigílias",
         )
 
     if "nome" in update_doc:

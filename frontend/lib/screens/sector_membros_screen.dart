@@ -33,6 +33,8 @@ class _SectorMembrosScreenState extends State<SectorMembrosScreen> {
   }
 
   Future<void> _carregar() async {
+    // Pode ser chamado depois de um pedido longo; se o ecrã já foi fechado, não faz nada
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _erro = null;

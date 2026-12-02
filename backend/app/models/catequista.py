@@ -65,3 +65,8 @@ class RedefinirSenhaRequest(BaseModel):
 
 class LigarCatequisandoRequest(BaseModel):
     catequisando_id: Optional[str] = Field(None, description="Ficha a ligar a esta conta; vazio desliga")
+
+
+class TornarCatequistaRequest(BaseModel):
+    catequista_id: str = Field(..., description="Conta (já registada) da pessoa que passa a catequista")
+    fase_ids: list[str] = Field(default_factory=list, description="Fases a que fica logo atribuída (opcional)")

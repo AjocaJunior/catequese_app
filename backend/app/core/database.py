@@ -81,6 +81,9 @@ async def ensure_indexes() -> None:
         mongodb.db.presencas_sector, [("sector_id", 1), ("tipo", 1), ("ref_id", 1), ("data", 1)], unique=True
     )
     await mongodb.db.presencas_sector.create_index([("sector_id", 1), ("data", 1)])
+    await mongodb.db.vigilias.create_index([("data", -1)])
+    await mongodb.db.vigilia_participantes.create_index([("vigilia_id", 1), ("chegada_em", 1)])
+    await mongodb.db.vigilia_participantes.create_index([("vigilia_id", 1), ("nome_normalizado", 1)])
     await mongodb.db.ministerios.create_index("nome")
     await mongodb.db.catequisandos.create_index("sector_id")
     await mongodb.db.fotos.create_index("criado_em")

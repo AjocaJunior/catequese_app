@@ -29,6 +29,10 @@ class SectorCreate(BaseModel):
         None,
         description="Contas responsáveis por gerir este sector (inventário, membros, presenças). Pode ser mais de uma.",
     )
+    regista_vigilias: Optional[bool] = Field(
+        None,
+        description="Este sector regista quem chega às vigílias (Acolhimento). Só administradores definem.",
+    )
 
 
 class SectorUpdate(BaseModel):
@@ -40,6 +44,7 @@ class SectorUpdate(BaseModel):
     responsavel_nome: Optional[str] = Field(None, max_length=150)
     responsavel_catequista_id: Optional[str] = None
     responsaveis_ids: Optional[list[str]] = None
+    regista_vigilias: Optional[bool] = None
 
 
 class ResponsavelSectorOut(BaseModel):
@@ -60,4 +65,5 @@ class SectorOut(BaseModel):
     responsavel_catequista_id: Optional[str] = None
     responsaveis_ids: list[str] = []
     responsaveis: list[ResponsavelSectorOut] = []
+    regista_vigilias: bool = False
     criado_em: datetime

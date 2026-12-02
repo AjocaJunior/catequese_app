@@ -41,6 +41,8 @@ class _SectoresScreenState extends State<SectoresScreen> {
   }
 
   Future<void> _carregar() async {
+    // Pode ser chamado depois de um pedido longo; se o ecrã já foi fechado, não faz nada
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _erro = null;
@@ -77,6 +79,8 @@ class _SectoresScreenState extends State<SectoresScreen> {
     String? ministerioId = sector?.ministerioId;
     // Contas com acesso a gerir o sector (a primeira escolhida é a principal)
     final responsaveisIds = <String>{...(sector?.responsaveisIds ?? const <String>[])};
+    // Só o sector que regista quem chega às vigílias (Acolhimento) vê essa lista
+    bool registaVigilias = sector?.registaVigilias ?? false;
     final formKey = GlobalKey<FormState>();
 
     final confirmar = await showDialog<bool>(
@@ -149,7 +153,18 @@ class _SectoresScreenState extends State<SectoresScreen> {
                       ),
                     ),
                     if (_isAdmin) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: registaVigilias,
+                        title: const Text('Regista os participantes das vigílias'),
+                        subtitle: const Text(
+                          'Só este sector (ex: Acolhimento) vê e gere a lista de quem chega à vigília.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        onChanged: (v) => setStateDialog(() => registaVigilias = v),
+                      ),
+                      const SizedBox(height: 8),
                       const Align(
                         alignment: Alignment.centerLeft,
                         child: Text('Contas com acesso ao sector', style: TextStyle(fontWeight: FontWeight.w600)),
@@ -211,6 +226,7 @@ class _SectoresScreenState extends State<SectoresScreen> {
           ministerioId: ministerioId,
           responsavelNome: responsavelController.text.trim(),
           responsaveisIds: _isAdmin ? responsaveisIds.toList() : null,
+          registaVigilias: _isAdmin ? registaVigilias : null,
         );
       } else {
         await _service.atualizar(
@@ -222,6 +238,7 @@ class _SectoresScreenState extends State<SectoresScreen> {
           ministerioId: ministerioId,
           responsavelNome: responsavelController.text.trim(),
           responsaveisIds: _isAdmin ? responsaveisIds.toList() : null,
+          registaVigilias: _isAdmin ? registaVigilias : null,
         );
       }
       _carregar();

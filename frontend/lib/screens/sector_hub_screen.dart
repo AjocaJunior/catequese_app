@@ -6,8 +6,9 @@ import 'inventario_screen.dart';
 import 'sector_historico_screen.dart';
 import 'sector_membros_screen.dart';
 import 'sector_presencas_screen.dart';
+import 'sector_vigilias_screen.dart';
 
-/// Entrada de um sector: membros, presenças, histórico e inventário.
+/// Entrada de um sector: membros, presenças, histórico, vigílias e inventário.
 class SectorHubScreen extends StatelessWidget {
   final Sector sector;
   const SectorHubScreen({super.key, required this.sector});
@@ -70,6 +71,18 @@ class SectorHubScreen extends StatelessWidget {
                   );
                 },
               ),
+              // A vigília é de todos os sectores, mas quem chega é registado só por este
+              if (sector.registaVigilias) ...[
+                const SizedBox(height: 12),
+                CartaoMenu(
+                  icon: Icons.nights_stay_outlined,
+                  titulo: 'Vigílias — participantes',
+                  subtitulo: 'Quem chega e sai, com a hora, e a lista em PDF',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SectorVigiliasScreen()),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               CartaoMenu(
                 icon: Icons.inventory_2_outlined,

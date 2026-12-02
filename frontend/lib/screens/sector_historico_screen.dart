@@ -39,6 +39,8 @@ class _SectorHistoricoScreenState extends State<SectorHistoricoScreen> {
   }
 
   Future<void> _carregar() async {
+    // Pode ser chamado depois de um pedido longo; se o ecrã já foi fechado, não faz nada
+    if (!mounted) return;
     setState(() {
       _carregando = true;
       _erro = null;
@@ -69,7 +71,7 @@ class _SectorHistoricoScreenState extends State<SectorHistoricoScreen> {
       lastDate: DateTime(agora.year + 1, 12, 31),
       helpText: inicio ? 'Início do período' : 'Fim do período',
     );
-    if (escolhida == null) return;
+    if (escolhida == null || !mounted) return;
     setState(() {
       if (inicio) {
         _de = escolhida;

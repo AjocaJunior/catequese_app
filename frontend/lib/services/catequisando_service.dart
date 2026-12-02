@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../models/catequisando.dart';
+import '../models/catequista.dart';
 import 'api_client.dart';
 
 class CatequisandoService {
@@ -50,6 +51,16 @@ class CatequisandoService {
   Future<Catequisando> reativar(String id) async {
     final data = await _client.post('/catequisandos/$id/reativar', {});
     return Catequisando.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Um crismado passa a catequista: liga a conta da pessoa à ficha e, se
+  /// houver fases, atribui-a logo a elas. Devolve a conta atualizada.
+  Future<Catequista> tornarCatequista(String id, String catequistaId, List<String> faseIds) async {
+    final data = await _client.post('/catequisandos/$id/tornar-catequista', {
+      'catequista_id': catequistaId,
+      'fase_ids': faseIds,
+    });
+    return Catequista.fromJson(data as Map<String, dynamic>);
   }
 
   Future<ImportacaoResultado> importar({

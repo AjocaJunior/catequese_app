@@ -80,6 +80,10 @@ class Sector {
   final List<String> responsaveisIds;
   final List<ResponsavelSector> responsaveis;
 
+  /// Este sector regista quem chega às vigílias (Acolhimento): só ele vê e
+  /// gere a lista de participantes das vigílias.
+  final bool registaVigilias;
+
   Sector({
     required this.id,
     required this.nome,
@@ -92,6 +96,7 @@ class Sector {
     this.responsavelCatequistaId,
     this.responsaveisIds = const [],
     this.responsaveis = const [],
+    this.registaVigilias = false,
   });
 
   factory Sector.fromJson(Map<String, dynamic> json) => Sector(
@@ -108,5 +113,6 @@ class Sector {
         responsaveis: (json['responsaveis'] as List? ?? [])
             .map((e) => ResponsavelSector.fromJson(e as Map<String, dynamic>))
             .toList(),
+        registaVigilias: json['regista_vigilias'] as bool? ?? false,
       );
 }

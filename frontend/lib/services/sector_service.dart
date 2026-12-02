@@ -18,6 +18,7 @@ class SectorService {
     String? ministerioId,
     String? responsavelNome,
     List<String>? responsaveisIds,
+    bool? registaVigilias,
   }) async {
     final resposta = await _client.post('/sectores', {
       'nome': nome,
@@ -27,6 +28,7 @@ class SectorService {
       if (ministerioId != null) 'ministerio_id': ministerioId,
       if (responsavelNome != null) 'responsavel_nome': responsavelNome,
       if (responsaveisIds != null) 'responsaveis_ids': responsaveisIds,
+      if (registaVigilias != null) 'regista_vigilias': registaVigilias,
     });
     return Sector.fromJson(resposta as Map<String, dynamic>);
   }
@@ -40,6 +42,7 @@ class SectorService {
     String? ministerioId,
     String? responsavelNome,
     List<String>? responsaveisIds,
+    bool? registaVigilias,
   }) async {
     final body = <String, dynamic>{
       if (nome != null) 'nome': nome,
@@ -49,6 +52,7 @@ class SectorService {
       if (ministerioId != null) 'ministerio_id': ministerioId,
       if (responsavelNome != null) 'responsavel_nome': responsavelNome,
       if (responsaveisIds != null) 'responsaveis_ids': responsaveisIds,
+      if (registaVigilias != null) 'regista_vigilias': registaVigilias,
     };
     final resposta = await _client.put('/sectores/$id', body);
     return Sector.fromJson(resposta as Map<String, dynamic>);

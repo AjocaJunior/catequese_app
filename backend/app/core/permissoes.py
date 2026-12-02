@@ -1,3 +1,5 @@
+import unicodedata
+
 from fastapi import HTTPException, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
@@ -48,3 +50,33 @@ async def garantir_acesso_sector(db: AsyncIOMotorDatabase, sector_id: str, cateq
     if not catequista.is_admin and catequista.id not in ids_responsaveis(sector):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Não és responsável por este sector")
     return sector
+
+
+def _sem_acentos(texto: str) -> str:
+    base = unicodedata.normalize("NFD", texto.strip().lower())
+    return "".join(ch for ch in base if unicodedata.category(ch) != "Mn")
+
+
+def regista_participantes_vigilia(sector: dict) -> bool:
+    """O sector responsável por registar quem chega às vigílias (o Acolhimento).
+    O administrador define-o no sector (`regista_vigilias`); enquanto isso não
+    for definido, conta como tal o sector chamado "Acolhimento"."""
+    marcado = sector.get("regista_vigilias")
+    if marcado is None:
+        return _sem_acentos(sector.get("nome", "")) == "acolhimento"
+    return bool(marcado)
+
+
+async def garantir_acesso_vigilias(db: AsyncIOMotorDatabase, catequista: CatequistaOut) -> None:
+    """A lista de participantes das vigílias é só do sector que a regista
+    (Acolhimento): administradores e responsáveis desse sector. Os outros
+    sectores participam nas vigílias, mas não veem nem gerem esta parte."""
+    if catequista.is_admin:
+        return
+    async for sector in db.sectores.find(filtro_sectores_do_responsavel(catequista.id)):
+        if regista_participantes_vigilia(sector):
+            return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Só o sector que regista os participantes das vigílias (Acolhimento) pode gerir esta lista",
+    )
