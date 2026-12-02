@@ -22,6 +22,9 @@ def gerar_pdf_relatorio_presencas(
     fase_nome: str,
     catequistas_nomes: list[str],
     linhas: list[LinhaRelatorioPresencas],
+    rotulo_responsaveis: str = "CATEQUISTA(S) DA FASE",
+    texto_vazio: str = "Sem catequisandos nesta fase",
+    periodo: str | None = None,
 ) -> bytes:
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -39,7 +42,9 @@ def gerar_pdf_relatorio_presencas(
     elementos.append(Paragraph(f"Relatório de Presenças — {fase_nome}", e["titulo_doc"]))
 
     catequistas_str = ", ".join(catequistas_nomes) or "—"
-    elementos.append(campo_rotulo_valor(e, "CATEQUISTA(S) DA FASE", catequistas_str))
+    elementos.append(campo_rotulo_valor(e, rotulo_responsaveis, catequistas_str))
+    if periodo:
+        elementos.append(campo_rotulo_valor(e, "PERÍODO", periodo))
     elementos.append(Spacer(1, 12))
 
     estilo_cabecalho = ParagraphStyle(
@@ -87,7 +92,7 @@ def gerar_pdf_relatorio_presencas(
 
     if not linhas:
         dados_tabela.append([
-            _c("—"), _c("Sem catequisandos nesta fase", estilo_celula_esq), _c("—"), _c("—"), _c("—"), _c("—"),
+            _c("—"), _c(texto_vazio, estilo_celula_esq), _c("—"), _c("—"), _c("—"), _c("—"),
         ])
     else:
         percentagem_geral = f"{(total_presencas / total_geral * 100):.0f}%" if total_geral else "—"

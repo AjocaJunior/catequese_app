@@ -7,7 +7,7 @@ from pymongo import ReturnDocument
 
 from app.core.auditoria import registar
 from app.core.database import get_database
-from app.core.deps import get_current_admin, get_current_catequista
+from app.core.deps import get_catequista_com_acesso, get_current_admin
 from app.core.mongo_utils import object_id_or_404
 from app.models.auditoria import AcaoAuditoria
 from app.models.catequista import CatequistaOut
@@ -77,7 +77,7 @@ async def _to_out(db: AsyncIOMotorDatabase, doc: dict) -> RetiroOut:
 async def criar_retiro(
     dados: RetiroCreate,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     await _validar_fases(db, dados.fase_ids)
     await _validar_sectores(db, dados.sector_ids)
@@ -102,7 +102,7 @@ async def criar_retiro(
 @router.get("", response_model=list[RetiroOut])
 async def listar_retiros(
     db: AsyncIOMotorDatabase = Depends(get_database),
-    _: CatequistaOut = Depends(get_current_catequista),
+    _: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     cursor = db.retiros.find().sort("data", -1)
     return [await _to_out(db, doc) async for doc in cursor]
@@ -112,7 +112,7 @@ async def listar_retiros(
 async def obter_retiro(
     retiro_id: str,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    _: CatequistaOut = Depends(get_current_catequista),
+    _: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     oid = object_id_or_404(retiro_id)
     doc = await db.retiros.find_one({"_id": oid})
@@ -126,7 +126,7 @@ async def atualizar_retiro(
     retiro_id: str,
     dados: RetiroUpdate,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     oid = object_id_or_404(retiro_id)
     update_doc = dados.model_dump(exclude_unset=True)
@@ -179,7 +179,7 @@ async def apagar_retiro(
 async def gerar_pdf(
     retiro_id: str,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    _: CatequistaOut = Depends(get_current_catequista),
+    _: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     oid = object_id_or_404(retiro_id)
     doc = await db.retiros.find_one({"_id": oid})

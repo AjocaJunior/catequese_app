@@ -6,7 +6,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.core.auditoria import registar
 from app.core.database import get_database
-from app.core.deps import get_current_catequista
+from app.core.deps import get_catequista_com_acesso
 from app.core.mongo_utils import object_id_or_404
 from app.core.permissoes import garantir_acesso_fase
 from app.models.auditoria import AcaoAuditoria
@@ -53,7 +53,7 @@ async def _listar(db: AsyncIOMotorDatabase, fase_id: str, dia: date) -> ListaPre
 async def marcar_presencas(
     dados: MarcarPresencasRequest,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     await garantir_acesso_fase(db, dados.fase_id, catequista)
 
@@ -95,7 +95,7 @@ async def listar_presencas(
     fase_id: str = Query(...),
     data: date = Query(...),
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     await garantir_acesso_fase(db, fase_id, catequista)
     return await _listar(db, fase_id, data)
@@ -105,7 +105,7 @@ async def listar_presencas(
 async def gerar_relatorio(
     fase_id: str = Query(...),
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     fase = await garantir_acesso_fase(db, fase_id, catequista)
 
@@ -149,7 +149,7 @@ async def gerar_relatorio(
 async def historico_presencas_catequisando(
     catequisando_id: str,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     oid = object_id_or_404(catequisando_id)
     cat_doc = await db.catequisandos.find_one({"_id": oid})

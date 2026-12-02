@@ -11,7 +11,7 @@ from pymongo.errors import DuplicateKeyError
 from app.core.ano_letivo import obter_ano_letivo_atual
 from app.core.auditoria import registar
 from app.core.database import get_database
-from app.core.deps import get_current_admin, get_current_catequista
+from app.core.deps import get_catequista_com_acesso, get_current_admin
 from app.core.mongo_utils import object_id_or_404
 from app.core.permissoes import garantir_acesso_fase
 from app.models.auditoria import AcaoAuditoria
@@ -172,7 +172,7 @@ async def _to_out(db: AsyncIOMotorDatabase, doc: dict, fase_nome: str, sector_no
 async def criar_catequisando(
     dados: CatequisandoCreate,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     fase = await garantir_acesso_fase(db, dados.fase_id, catequista)
     fase_nome = fase["nome"]
@@ -219,7 +219,7 @@ async def listar_catequisandos(
     sector_id: str | None = Query(None, description="Filtrar por ID do sector"),
     situacao: SituacaoCatequisando | None = Query(None, description="Filtrar por situação (ativo/crismado)"),
     db: AsyncIOMotorDatabase = Depends(get_database),
-    _: CatequistaOut = Depends(get_current_catequista),
+    _: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     filtro: dict = {}
     if fase_id:
@@ -249,7 +249,7 @@ async def listar_catequisandos(
 async def gerar_pdf_lista(
     fase_id: str = Query(...),
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     """PDF com a lista de catequisandos de uma fase (Crismados excluídos —
     já concluíram, não fazem parte da turma ativa)."""
@@ -298,7 +298,7 @@ async def importar_catequisandos(
     fase_id: str = Form(...),
     arquivo: UploadFile = File(...),
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     fase = await garantir_acesso_fase(db, fase_id, catequista)
 
@@ -361,7 +361,7 @@ async def importar_catequisandos(
 async def historico_inscricoes(
     catequisando_id: str,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    _: CatequistaOut = Depends(get_current_catequista),
+    _: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     oid = object_id_or_404(catequisando_id)
     if await db.catequisandos.find_one({"_id": oid}) is None:
@@ -388,7 +388,7 @@ async def historico_inscricoes(
 async def gerar_pdf(
     catequisando_id: str,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     oid = object_id_or_404(catequisando_id)
     doc = await db.catequisandos.find_one({"_id": oid})
@@ -436,7 +436,7 @@ async def atualizar_catequisando(
     catequisando_id: str,
     dados: CatequisandoUpdate,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     oid = object_id_or_404(catequisando_id)
     doc_atual = await db.catequisandos.find_one({"_id": oid})
@@ -615,7 +615,7 @@ async def transferir_catequisando(
 async def gerar_pdf_transferencia(
     catequisando_id: str,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     oid = object_id_or_404(catequisando_id)
     doc = await db.catequisandos.find_one({"_id": oid})
@@ -650,7 +650,7 @@ async def gerar_pdf_ficha_sacramento_endpoint(
     catequisando_id: str,
     tipo: str = Query(..., description="baptismo | primeira_comunhao | crisma"),
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     if tipo not in _TIPOS_FICHA_SACRAMENTO:
         raise HTTPException(
@@ -690,7 +690,7 @@ async def gerar_pdf_ficha_sacramento_endpoint(
 async def obter_catequisando(
     catequisando_id: str,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    _: CatequistaOut = Depends(get_current_catequista),
+    _: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     oid = object_id_or_404(catequisando_id)
     doc = await db.catequisandos.find_one({"_id": oid})

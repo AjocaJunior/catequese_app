@@ -51,6 +51,20 @@ enum DiaSemana {
   }
 }
 
+class ResponsavelSector {
+  final String id;
+  final String nome;
+  final String? contacto;
+
+  ResponsavelSector({required this.id, required this.nome, this.contacto});
+
+  factory ResponsavelSector.fromJson(Map<String, dynamic> json) => ResponsavelSector(
+        id: json['id'] as String,
+        nome: json['nome'] as String,
+        contacto: json['contacto'] as String?,
+      );
+}
+
 class Sector {
   final String id;
   final String nome;
@@ -62,6 +76,10 @@ class Sector {
   final String? responsavelNome;
   final String? responsavelCatequistaId;
 
+  /// Contas com acesso a gerir o sector (inventário, membros, presenças).
+  final List<String> responsaveisIds;
+  final List<ResponsavelSector> responsaveis;
+
   Sector({
     required this.id,
     required this.nome,
@@ -72,6 +90,8 @@ class Sector {
     this.ministerioNome,
     this.responsavelNome,
     this.responsavelCatequistaId,
+    this.responsaveisIds = const [],
+    this.responsaveis = const [],
   });
 
   factory Sector.fromJson(Map<String, dynamic> json) => Sector(
@@ -84,5 +104,9 @@ class Sector {
         ministerioNome: json['ministerio_nome'] as String?,
         responsavelNome: json['responsavel_nome'] as String?,
         responsavelCatequistaId: json['responsavel_catequista_id'] as String?,
+        responsaveisIds: (json['responsaveis_ids'] as List? ?? []).map((e) => e as String).toList(),
+        responsaveis: (json['responsaveis'] as List? ?? [])
+            .map((e) => ResponsavelSector.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 }

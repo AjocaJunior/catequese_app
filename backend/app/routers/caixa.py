@@ -7,7 +7,7 @@ from pymongo import ReturnDocument
 from app.core.ano_letivo import obter_ano_letivo_atual
 from app.core.auditoria import registar
 from app.core.database import get_database
-from app.core.deps import get_current_admin, get_current_catequista
+from app.core.deps import get_catequista_com_acesso, get_current_admin
 from app.core.mongo_utils import object_id_or_404
 from app.models.auditoria import AcaoAuditoria
 from app.models.caixa import (
@@ -143,7 +143,7 @@ async def listar_transacoes(
     tipo: TipoTransacao | None = Query(None),
     ano_letivo: int | None = Query(None),
     db: AsyncIOMotorDatabase = Depends(get_database),
-    _: CatequistaOut = Depends(get_current_catequista),
+    _: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     filtro: dict = {}
     if tipo:
@@ -157,7 +157,7 @@ async def listar_transacoes(
 @router.get("/resumo", response_model=ResumoCaixa)
 async def resumo(
     db: AsyncIOMotorDatabase = Depends(get_database),
-    _: CatequistaOut = Depends(get_current_catequista),
+    _: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     total_receitas = 0.0
     total_despesas = 0.0

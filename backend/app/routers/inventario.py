@@ -9,6 +9,7 @@ from pymongo import ReturnDocument
 from app.core.auditoria import registar
 from app.core.database import get_database
 from app.core.deps import get_current_catequista
+from app.core.permissoes import ids_responsaveis
 from app.core.mongo_utils import object_id_or_404
 from app.models.auditoria import AcaoAuditoria
 from app.models.catequisando import ErroImportacao, ImportacaoResultado
@@ -45,7 +46,7 @@ async def _garantir_acesso(db: AsyncIOMotorDatabase, sector_id: str | None, cate
             detail="Só administradores podem gerir o inventário geral da catequese",
         )
     sector = await db.sectores.find_one({"_id": object_id_or_404(sector_id)})
-    if sector is None or sector.get("responsavel_catequista_id") != catequista.id:
+    if sector is None or catequista.id not in ids_responsaveis(sector):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Não és responsável por este sector")
 
 

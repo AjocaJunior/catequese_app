@@ -21,3 +21,30 @@ async def garantir_acesso_fase(db: AsyncIOMotorDatabase, fase_id: str, catequist
         )
 
     return fase
+
+
+def ids_responsaveis(sector: dict) -> list[str]:
+    """Ids das contas responsáveis por um sector. Lê `responsaveis_ids` e, em
+    sectores antigos (anteriores aos vários responsáveis), o campo único
+    `responsavel_catequista_id` — sem precisar de migração."""
+    ids = list(sector.get("responsaveis_ids") or [])
+    legado = sector.get("responsavel_catequista_id")
+    if legado and legado not in ids:
+        ids.append(legado)
+    return ids
+
+
+def filtro_sectores_do_responsavel(catequista_id: str) -> dict:
+    """Filtro Mongo para os sectores de que a conta é responsável."""
+    return {"$or": [{"responsaveis_ids": catequista_id}, {"responsavel_catequista_id": catequista_id}]}
+
+
+async def garantir_acesso_sector(db: AsyncIOMotorDatabase, sector_id: str, catequista: CatequistaOut) -> dict:
+    """O sector existe e a conta pode geri-lo: administrador, ou um dos
+    responsáveis do sector. Devolve o documento do sector."""
+    sector = await db.sectores.find_one({"_id": object_id_or_404(sector_id)})
+    if sector is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sector não encontrado")
+    if not catequista.is_admin and catequista.id not in ids_responsaveis(sector):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Não és responsável por este sector")
+    return sector

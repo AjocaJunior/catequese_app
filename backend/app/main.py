@@ -28,6 +28,7 @@ from app.routers import (
     auditoria,
     relatorios,
     pessoas,
+    sector_membros,
 )
 
 settings = get_settings()
@@ -63,6 +64,7 @@ app.include_router(presencas.router)
 app.include_router(retiros.router)
 app.include_router(eventos.router)
 app.include_router(sectores.router)
+app.include_router(sector_membros.router)
 app.include_router(ministerios.router)
 app.include_router(fotos.router)
 app.include_router(caixa.router)

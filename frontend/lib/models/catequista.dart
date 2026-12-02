@@ -19,6 +19,11 @@ class Catequista {
   final bool temFaseAtribuida;
   final List<SectorResumoCatequista> sectoresResponsavel;
 
+  /// Ficha de catequisando a que a conta está ligada (ex: um catequisando que
+  /// é responsável de um sector, ou um crismado que passou a catequista).
+  final String? catequisandoId;
+  final String? catequisandoNome;
+
   Catequista({
     required this.id,
     required this.nome,
@@ -27,6 +32,8 @@ class Catequista {
     required this.isAdmin,
     this.temFaseAtribuida = false,
     this.sectoresResponsavel = const [],
+    this.catequisandoId,
+    this.catequisandoNome,
   });
 
   /// Nível de acesso pleno: administrador, ou catequista atribuído a uma
@@ -36,6 +43,10 @@ class Catequista {
   /// É responsável por pelo menos um sector — vê o Inventário (limitado ao
   /// seu sector), mesmo sem acesso completo.
   bool get eResponsavelDeSector => sectoresResponsavel.isNotEmpty;
+
+  /// Conta criada que ainda não tem nada atribuído: não é administradora, não
+  /// está numa fase e não é responsável de nenhum sector.
+  bool get aguardaAtribuicao => !isAdmin && !temFaseAtribuida && !eResponsavelDeSector;
 
   factory Catequista.fromJson(Map<String, dynamic> json) {
     return Catequista(
@@ -48,6 +59,8 @@ class Catequista {
       sectoresResponsavel: (json['sectores_responsavel'] as List? ?? [])
           .map((e) => SectorResumoCatequista.fromJson(e as Map<String, dynamic>))
           .toList(),
+      catequisandoId: json['catequisando_id'] as String?,
+      catequisandoNome: json['catequisando_nome'] as String?,
     );
   }
 }

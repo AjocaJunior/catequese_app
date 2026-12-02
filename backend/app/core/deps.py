@@ -55,3 +55,22 @@ async def get_current_admin(catequista: CatequistaOut = Depends(get_current_cate
             detail="Apenas administradores podem realizar esta ação",
         )
     return catequista
+
+
+async def get_catequista_com_acesso(
+    catequista: CatequistaOut = Depends(get_current_catequista),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+) -> CatequistaOut:
+    """Acesso aos dados da catequese (catequisandos, presenças, pautas, Caixa,
+    pessoas, retiros): administrador, ou catequista atribuído a pelo menos uma
+    fase. É o mesmo critério que a app já usava para mostrar ou esconder os
+    menus — agora imposto também no servidor, para contas que não são da
+    catequese (ex: responsável de um sector) não lerem estes dados pela API."""
+    if catequista.is_admin:
+        return catequista
+    if await db.fases.find_one({"catequista_ids": catequista.id}) is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="A tua conta ainda não tem acesso à catequese. Pede a um administrador para te atribuir a uma fase.",
+        )
+    return catequista

@@ -5,7 +5,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from pymongo import ReturnDocument
 
 from app.core.database import get_database
-from app.core.deps import get_current_admin, get_current_catequista
+from app.core.deps import get_catequista_com_acesso, get_current_admin
 from app.core.mongo_utils import object_id_or_404
 from app.models.catequista import CatequistaOut
 from app.models.pessoa import PessoaCreate, PessoaOut, PessoaUpdate, VinculoPessoaOut
@@ -32,7 +32,7 @@ def _to_out(doc: dict) -> PessoaOut:
 async def criar_pessoa(
     dados: PessoaCreate,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    _: CatequistaOut = Depends(get_current_catequista),
+    _: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     """Cria uma pessoa reutilizável (pai, mãe, padrinho ou madrinha de um ou
     mais catequisandos). Antes de criar, pesquisa em GET /pessoas para
@@ -57,7 +57,7 @@ async def criar_pessoa(
 @router.get("", response_model=list[PessoaOut])
 async def listar_pessoas(
     db: AsyncIOMotorDatabase = Depends(get_database),
-    _: CatequistaOut = Depends(get_current_catequista),
+    _: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     """Lista todas as pessoas — a app filtra localmente por nome (mesmo
     padrão já usado para escolher o catequisando na Caixa/Inscrições)."""
@@ -70,7 +70,7 @@ async def atualizar_pessoa(
     pessoa_id: str,
     dados: PessoaUpdate,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    _: CatequistaOut = Depends(get_current_catequista),
+    _: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     """Corrigir aqui (ex: mudou de residência) atualiza automaticamente em
     todas as fichas de catequisandos que a referenciam — é essa a vantagem
@@ -99,7 +99,7 @@ async def atualizar_pessoa(
 async def vinculos_da_pessoa(
     pessoa_id: str,
     db: AsyncIOMotorDatabase = Depends(get_database),
-    _: CatequistaOut = Depends(get_current_catequista),
+    _: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     """Todos os catequisandos que têm esta pessoa como pai, mãe, padrinho
     ou madrinha — ex: 'quem são os afilhados deste padrinho?'."""

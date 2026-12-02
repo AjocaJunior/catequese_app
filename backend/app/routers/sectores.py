@@ -8,9 +8,10 @@ from app.core.auditoria import registar
 from app.core.database import get_database
 from app.core.deps import get_current_admin, get_current_catequista
 from app.core.mongo_utils import object_id_or_404
+from app.core.permissoes import ids_responsaveis
 from app.models.auditoria import AcaoAuditoria
 from app.models.catequista import CatequistaOut
-from app.models.sector import SectorCreate, SectorOut, SectorUpdate
+from app.models.sector import ResponsavelSectorOut, SectorCreate, SectorOut, SectorUpdate
 
 router = APIRouter(prefix="/sectores", tags=["sectores"])
 
@@ -29,6 +30,25 @@ async def _validar_responsavel(db: AsyncIOMotorDatabase, catequista_id: str) -> 
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="O catequista indicado não existe")
 
 
+async def _normalizar_responsaveis(db: AsyncIOMotorDatabase, ids: list[str]) -> list[str]:
+    """Sem repetidos, mantendo a ordem, e todos têm de ser contas existentes."""
+    vistos: list[str] = []
+    for i in ids:
+        if i and i not in vistos:
+            await _validar_responsavel(db, i)
+            vistos.append(i)
+    return vistos
+
+
+async def _responsaveis_out(db: AsyncIOMotorDatabase, ids: list[str]) -> list[ResponsavelSectorOut]:
+    out: list[ResponsavelSectorOut] = []
+    for i in ids:
+        conta = await db.catequistas.find_one({"_id": object_id_or_404(i)})
+        if conta is not None:
+            out.append(ResponsavelSectorOut(id=i, nome=conta["nome"], contacto=conta.get("contacto")))
+    return out
+
+
 async def _to_out(db: AsyncIOMotorDatabase, doc: dict) -> SectorOut:
     ministerio_nome = None
     ministerio_id = doc.get("ministerio_id")
@@ -45,7 +65,9 @@ async def _to_out(db: AsyncIOMotorDatabase, doc: dict) -> SectorOut:
         ministerio_id=ministerio_id,
         ministerio_nome=ministerio_nome,
         responsavel_nome=doc.get("responsavel_nome"),
-        responsavel_catequista_id=doc.get("responsavel_catequista_id"),
+        responsavel_catequista_id=(ids_responsaveis(doc) or [None])[0],
+        responsaveis_ids=ids_responsaveis(doc),
+        responsaveis=await _responsaveis_out(db, ids_responsaveis(doc)),
         criado_em=doc["criado_em"],
     )
 
@@ -58,13 +80,17 @@ async def criar_sector(
 ):
     if dados.ministerio_id:
         await _ministerio_nome_ou_erro(db, dados.ministerio_id)
+    pedidos = list(dados.responsaveis_ids or [])
     if dados.responsavel_catequista_id:
+        pedidos.append(dados.responsavel_catequista_id)
+    responsaveis_ids: list[str] = []
+    if pedidos:
         if not catequista.is_admin:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Só administradores podem definir o responsável do sector",
+                detail="Só administradores podem definir os responsáveis do sector",
             )
-        await _validar_responsavel(db, dados.responsavel_catequista_id)
+        responsaveis_ids = await _normalizar_responsaveis(db, pedidos)
 
     doc = {
         "nome": dados.nome.strip(),
@@ -73,7 +99,7 @@ async def criar_sector(
         "local": (dados.local or "").strip() or None,
         "ministerio_id": dados.ministerio_id,
         "responsavel_nome": (dados.responsavel_nome or "").strip() or None,
-        "responsavel_catequista_id": dados.responsavel_catequista_id,
+        "responsaveis_ids": responsaveis_ids,
         "criado_em": datetime.now(timezone.utc),
     }
     result = await db.sectores.insert_one(doc)
@@ -101,10 +127,10 @@ async def atualizar_sector(
     oid = object_id_or_404(sector_id)
     update_doc = dados.model_dump(exclude_unset=True)
 
-    if "responsavel_catequista_id" in update_doc and not catequista.is_admin:
+    if ("responsavel_catequista_id" in update_doc or "responsaveis_ids" in update_doc) and not catequista.is_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Só administradores podem definir o responsável do sector",
+            detail="Só administradores podem definir os responsáveis do sector",
         )
 
     if "nome" in update_doc:
@@ -117,17 +143,30 @@ async def atualizar_sector(
         update_doc["local"] = update_doc["local"].strip() or None
     if "responsavel_nome" in update_doc and update_doc["responsavel_nome"] is not None:
         update_doc["responsavel_nome"] = update_doc["responsavel_nome"].strip() or None
-    if "responsavel_catequista_id" in update_doc and update_doc["responsavel_catequista_id"]:
-        await _validar_responsavel(db, update_doc["responsavel_catequista_id"])
+    unset_doc: dict = {}
+    if "responsaveis_ids" in update_doc or "responsavel_catequista_id" in update_doc:
+        # A lista é a fonte de verdade: o campo único antigo é absorvido nela
+        # e removido, para não "ressuscitar" um responsável já retirado.
+        legado = update_doc.pop("responsavel_catequista_id", None)
+        if "responsaveis_ids" in update_doc:
+            pedidos = list(update_doc.pop("responsaveis_ids") or [])
+            if legado:
+                pedidos.append(legado)
+        else:
+            # Pedido só com o campo único (clientes antigos): substitui o responsável.
+            pedidos = [legado] if legado else []
+        update_doc["responsaveis_ids"] = await _normalizar_responsaveis(db, pedidos)
+        unset_doc["responsavel_catequista_id"] = ""
     if "ministerio_id" in update_doc and update_doc["ministerio_id"]:
         await _ministerio_nome_ou_erro(db, update_doc["ministerio_id"])
 
     if not update_doc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nada para atualizar")
 
-    doc = await db.sectores.find_one_and_update(
-        {"_id": oid}, {"$set": update_doc}, return_document=ReturnDocument.AFTER
-    )
+    operacao: dict = {"$set": update_doc}
+    if unset_doc:
+        operacao["$unset"] = unset_doc
+    doc = await db.sectores.find_one_and_update({"_id": oid}, operacao, return_document=ReturnDocument.AFTER)
     if doc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sector não encontrado")
 
@@ -148,4 +187,11 @@ async def apagar_sector(
     if result.deleted_count == 0:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sector não encontrado")
 
-    await registar(db, admin, AcaoAuditoria.APAGAR, "Sector", sector_id, f"Apagou o sector '{sector['nome'] if sector else sector_id}'")
+    membros_apagados = (await db.membros_sector.delete_many({"sector_id": sector_id})).deleted_count
+    presencas_apagadas = (await db.presencas_sector.delete_many({"sector_id": sector_id})).deleted_count
+    await db.catequisandos.update_many({"sector_id": sector_id}, {"$set": {"sector_id": None}})
+
+    detalhe = f"Apagou o sector '{sector['nome'] if sector else sector_id}'"
+    if membros_apagados or presencas_apagadas:
+        detalhe += f" ({membros_apagados} membro(s) e {presencas_apagadas} registo(s) de presenças removidos)"
+    await registar(db, admin, AcaoAuditoria.APAGAR, "Sector", sector_id, detalhe)

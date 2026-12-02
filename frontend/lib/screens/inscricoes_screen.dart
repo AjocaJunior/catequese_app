@@ -185,129 +185,20 @@ class _InscricoesScreenState extends State<InscricoesScreen> {
   /// "Renovação"): tipo, fase, valor, método de pagamento e data. O
   /// catequisando e o ano letivo mantêm-se.
   Future<void> _editarTransacao(CaixaTransacao t) async {
-    _TipoInscricao tipo = _TipoInscricao.values.firstWhere(
-      (x) => x.categoria == t.categoria,
-      orElse: () => _TipoInscricao.inscricao,
-    );
-    String? faseId = _fases.any((f) => f.id == t.faseId) ? t.faseId : null;
-    MetodoPagamento metodo = t.metodoPagamento ?? MetodoPagamento.numerario;
-    DateTime data = t.data;
-    final valorController = TextEditingController(text: t.valor.toStringAsFixed(2));
-    final formKey = GlobalKey<FormState>();
-
-    final confirmar = await showDialog<bool>(
+    final edicao = await showDialog<_EdicaoRegisto>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setStateDialog) => AlertDialog(
-          title: const Text('Editar registo'),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t.catequisandoNome ?? '—',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<_TipoInscricao>(
-                      value: tipo,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Tipo'),
-                      items: _TipoInscricao.values
-                          .map((x) => DropdownMenuItem(value: x, child: Text(x.categoria)))
-                          .toList(),
-                      onChanged: (v) => setStateDialog(() => tipo = v ?? tipo),
-                    ),
-                    if (tipo != _TipoInscricao.ficha) ...[
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        value: faseId,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Fase'),
-                        items: _fases
-                            .map((f) => DropdownMenuItem(
-                                  value: f.id,
-                                  child: Text(f.nome, overflow: TextOverflow.ellipsis),
-                                ))
-                            .toList(),
-                        validator: (v) => v == null ? 'Seleciona a fase' : null,
-                        onChanged: (v) => setStateDialog(() => faseId = v),
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: valorController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(labelText: 'Valor (MT)'),
-                      validator: (v) {
-                        final n = double.tryParse((v ?? '').replaceAll(',', '.'));
-                        return (n == null || n <= 0) ? 'Valor inválido' : null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<MetodoPagamento>(
-                      value: metodo,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Método de pagamento'),
-                      items: MetodoPagamento.values
-                          .map((m) => DropdownMenuItem(value: m, child: Text(m.rotulo)))
-                          .toList(),
-                      onChanged: (v) => setStateDialog(() => metodo = v ?? metodo),
-                    ),
-                    const SizedBox(height: 12),
-                    InkWell(
-                      onTap: () async {
-                        final escolhida = await showDatePicker(
-                          context: context,
-                          initialDate: data,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime.now().add(const Duration(days: 30)),
-                        );
-                        if (escolhida != null) setStateDialog(() => data = escolhida);
-                      },
-                      child: InputDecorator(
-                        decoration: const InputDecoration(
-                          labelText: 'Data',
-                          suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
-                        ),
-                        child: Text(_formatarData(data)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-            FilledButton(
-              onPressed: () {
-                if (formKey.currentState!.validate()) Navigator.pop(context, true);
-              },
-              child: const Text('Guardar'),
-            ),
-          ],
-        ),
-      ),
+      builder: (context) => _EditarRegistoDialog(transacao: t, fases: _fases),
     );
-
-    final valorTexto = valorController.text;
-    valorController.dispose();
-    if (confirmar != true) return;
+    if (edicao == null) return;
 
     try {
       await _caixaService.atualizar(
         t.id,
-        categoria: tipo.categoria,
-        valor: double.parse(valorTexto.replaceAll(',', '.')),
-        metodoPagamento: metodo,
-        faseId: tipo == _TipoInscricao.ficha ? null : faseId,
-        data: data,
+        categoria: edicao.tipo.categoria,
+        valor: edicao.valor,
+        metodoPagamento: edicao.metodo,
+        faseId: edicao.tipo == _TipoInscricao.ficha ? null : edicao.faseId,
+        data: edicao.data,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -616,6 +507,177 @@ class _InscricoesScreenState extends State<InscricoesScreen> {
                     ),
                   ),
                 ),
+    );
+  }
+}
+
+/// Valores escolhidos no diálogo de edição de um registo.
+class _EdicaoRegisto {
+  final _TipoInscricao tipo;
+  final String? faseId;
+  final double valor;
+  final MetodoPagamento metodo;
+  final DateTime data;
+
+  const _EdicaoRegisto({
+    required this.tipo,
+    required this.faseId,
+    required this.valor,
+    required this.metodo,
+    required this.data,
+  });
+}
+
+/// Diálogo de edição. É um widget próprio (e não um builder com controlador
+/// criado fora) para o TextEditingController viver e morrer com o diálogo —
+/// libertá-lo logo a seguir ao showDialog dava "controller used after being
+/// disposed", porque a animação de fecho ainda o usa.
+class _EditarRegistoDialog extends StatefulWidget {
+  final CaixaTransacao transacao;
+  final List<Fase> fases;
+
+  const _EditarRegistoDialog({required this.transacao, required this.fases});
+
+  @override
+  State<_EditarRegistoDialog> createState() => _EditarRegistoDialogState();
+}
+
+class _EditarRegistoDialogState extends State<_EditarRegistoDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _valorController;
+  late _TipoInscricao _tipo;
+  String? _faseId;
+  late MetodoPagamento _metodo;
+  late DateTime _data;
+
+  @override
+  void initState() {
+    super.initState();
+    final t = widget.transacao;
+    _valorController = TextEditingController(text: t.valor.toStringAsFixed(2));
+    _tipo = _TipoInscricao.values.firstWhere(
+      (x) => x.categoria == t.categoria,
+      orElse: () => _TipoInscricao.inscricao,
+    );
+    _faseId = widget.fases.any((f) => f.id == t.faseId) ? t.faseId : null;
+    _metodo = t.metodoPagamento ?? MetodoPagamento.numerario;
+    _data = t.data;
+  }
+
+  @override
+  void dispose() {
+    _valorController.dispose();
+    super.dispose();
+  }
+
+  String _formatarData(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+  void _guardar() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.pop(
+      context,
+      _EdicaoRegisto(
+        tipo: _tipo,
+        faseId: _faseId,
+        valor: double.parse(_valorController.text.replaceAll(',', '.')),
+        metodo: _metodo,
+        data: _data,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Editar registo'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.transacao.catequisandoNome ?? '—',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<_TipoInscricao>(
+                  value: _tipo,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Tipo'),
+                  items: _TipoInscricao.values
+                      .map((x) => DropdownMenuItem(value: x, child: Text(x.categoria)))
+                      .toList(),
+                  onChanged: (v) => setState(() => _tipo = v ?? _tipo),
+                ),
+                if (_tipo != _TipoInscricao.ficha) ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _faseId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Fase'),
+                    items: widget.fases
+                        .map((f) => DropdownMenuItem(
+                              value: f.id,
+                              child: Text(f.nome, overflow: TextOverflow.ellipsis),
+                            ))
+                        .toList(),
+                    validator: (v) => v == null ? 'Seleciona a fase' : null,
+                    onChanged: (v) => setState(() => _faseId = v),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _valorController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Valor (MT)'),
+                  validator: (v) {
+                    final n = double.tryParse((v ?? '').replaceAll(',', '.'));
+                    return (n == null || n <= 0) ? 'Valor inválido' : null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<MetodoPagamento>(
+                  value: _metodo,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Método de pagamento'),
+                  items: MetodoPagamento.values
+                      .map((m) => DropdownMenuItem(value: m, child: Text(m.rotulo)))
+                      .toList(),
+                  onChanged: (v) => setState(() => _metodo = v ?? _metodo),
+                ),
+                const SizedBox(height: 12),
+                InkWell(
+                  onTap: () async {
+                    final escolhida = await showDatePicker(
+                      context: context,
+                      initialDate: _data,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime.now().add(const Duration(days: 30)),
+                    );
+                    if (escolhida != null) setState(() => _data = escolhida);
+                  },
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Data',
+                      suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+                    ),
+                    child: Text(_formatarData(_data)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        FilledButton(onPressed: _guardar, child: const Text('Guardar')),
+      ],
     );
   }
 }

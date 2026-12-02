@@ -15,6 +15,7 @@ import 'fotos_screen.dart';
 import 'gerir_catequistas_screen.dart';
 import 'inscricoes_screen.dart';
 import 'inventario_screen.dart';
+import 'meus_sectores_screen.dart';
 import 'ministerios_screen.dart';
 import 'pauta_screen.dart';
 import 'perfil_screen.dart';
@@ -176,6 +177,13 @@ class HomeScreen extends StatelessWidget {
           icon: Icons.point_of_sale_outlined,
           titulo: 'Caixa da Catequese',
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CaixaScreen())),
+        ),
+      if (eResponsavelDeSector)
+        CartaoGrelha(
+          icon: Icons.groups_2_outlined,
+          titulo: 'Os meus sectores',
+          destaque: true,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MeusSectoresScreen())),
         ),
       if (temAcessoCompleto || eResponsavelDeSector)
         CartaoGrelha(

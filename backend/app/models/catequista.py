@@ -24,6 +24,10 @@ class CatequistaOut(BaseModel):
     is_admin: bool = False
     tem_fase_atribuida: bool = False
     sectores_responsavel: list[SectorResumoCatequista] = []
+    # Ficha de catequisando a que esta conta está ligada (ex: um catequisando
+    # que é responsável de um sector, ou um crismado que passou a catequista).
+    catequisando_id: Optional[str] = None
+    catequisando_nome: Optional[str] = None
     criado_em: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -57,3 +61,7 @@ class RedefinirSenhaRequest(BaseModel):
     email: EmailStr
     codigo: str = Field(..., min_length=6, max_length=6)
     nova_senha: str = Field(..., min_length=6, max_length=72)
+
+
+class LigarCatequisandoRequest(BaseModel):
+    catequisando_id: Optional[str] = Field(None, description="Ficha a ligar a esta conta; vazio desliga")

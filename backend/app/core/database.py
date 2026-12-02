@@ -73,6 +73,14 @@ async def ensure_indexes() -> None:
     await mongodb.db.eventos.create_index("data")
     await mongodb.db.sectores.create_index("nome")
     await mongodb.db.sectores.create_index("responsavel_catequista_id")
+    await mongodb.db.sectores.create_index("responsaveis_ids")
+    await _criar_indice_seguro(
+        mongodb.db.membros_sector, [("sector_id", 1), ("tipo", 1), ("ref_id", 1)], unique=True
+    )
+    await _criar_indice_seguro(
+        mongodb.db.presencas_sector, [("sector_id", 1), ("tipo", 1), ("ref_id", 1), ("data", 1)], unique=True
+    )
+    await mongodb.db.presencas_sector.create_index([("sector_id", 1), ("data", 1)])
     await mongodb.db.ministerios.create_index("nome")
     await mongodb.db.catequisandos.create_index("sector_id")
     await mongodb.db.fotos.create_index("criado_em")

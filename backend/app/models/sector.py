@@ -23,7 +23,11 @@ class SectorCreate(BaseModel):
     ministerio_id: Optional[str] = Field(None, description="Ministério ao qual este sector pertence")
     responsavel_nome: Optional[str] = Field(None, max_length=150)
     responsavel_catequista_id: Optional[str] = Field(
-        None, description="Conta (catequista) responsável por gerir este sector, ex: o seu inventário"
+        None, description="(legado) Uma conta responsável; prefere 'responsaveis_ids'"
+    )
+    responsaveis_ids: Optional[list[str]] = Field(
+        None,
+        description="Contas responsáveis por gerir este sector (inventário, membros, presenças). Pode ser mais de uma.",
     )
 
 
@@ -35,6 +39,13 @@ class SectorUpdate(BaseModel):
     ministerio_id: Optional[str] = None
     responsavel_nome: Optional[str] = Field(None, max_length=150)
     responsavel_catequista_id: Optional[str] = None
+    responsaveis_ids: Optional[list[str]] = None
+
+
+class ResponsavelSectorOut(BaseModel):
+    id: str
+    nome: str
+    contacto: Optional[str] = None
 
 
 class SectorOut(BaseModel):
@@ -47,4 +58,6 @@ class SectorOut(BaseModel):
     ministerio_nome: Optional[str] = None
     responsavel_nome: Optional[str] = None
     responsavel_catequista_id: Optional[str] = None
+    responsaveis_ids: list[str] = []
+    responsaveis: list[ResponsavelSectorOut] = []
     criado_em: datetime

@@ -17,6 +17,12 @@ class CatequistaService {
     return Catequista.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Liga a conta a uma ficha de catequisando (ou desliga, com null).
+  Future<Catequista> ligarCatequisando(String id, String? catequisandoId) async {
+    final data = await _client.patch('/catequistas/$id/catequisando', {'catequisando_id': catequisandoId});
+    return Catequista.fromJson(data as Map<String, dynamic>);
+  }
+
   /// PDF com a lista de catequistas agrupada por fase, com contactos.
   Future<Uint8List> baixarListaPdf() => _client.getBytes('/catequistas/pdf');
 }

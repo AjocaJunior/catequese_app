@@ -6,7 +6,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.core.ano_letivo import obter_ano_letivo_atual
 from app.core.auditoria import registar
 from app.core.database import get_database
-from app.core.deps import get_current_catequista
+from app.core.deps import get_catequista_com_acesso
 from app.core.pauta_helpers import montar_pauta
 from app.core.permissoes import garantir_acesso_fase
 from app.models.auditoria import AcaoAuditoria
@@ -22,7 +22,7 @@ async def obter_pauta(
     fase_id: str = Query(...),
     ano_letivo: int | None = Query(None),
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     fase = await garantir_acesso_fase(db, fase_id, catequista)
     ano = ano_letivo or await obter_ano_letivo_atual(db)
@@ -35,7 +35,7 @@ async def definir_pauta(
     fase_id: str = Query(...),
     ano_letivo: int | None = Query(None),
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     fase = await garantir_acesso_fase(db, fase_id, catequista)
     ano = ano_letivo or await obter_ano_letivo_atual(db)
@@ -74,7 +74,7 @@ async def gerar_pdf(
     fase_id: str = Query(...),
     ano_letivo: int | None = Query(None),
     db: AsyncIOMotorDatabase = Depends(get_database),
-    catequista: CatequistaOut = Depends(get_current_catequista),
+    catequista: CatequistaOut = Depends(get_catequista_com_acesso),
 ):
     fase = await garantir_acesso_fase(db, fase_id, catequista)
     ano = ano_letivo or await obter_ano_letivo_atual(db)

@@ -9,6 +9,7 @@ import '../services/auth_service.dart';
 import '../services/catequista_service.dart';
 import '../services/ministerio_service.dart';
 import '../services/sector_service.dart';
+import 'sector_hub_screen.dart';
 
 class SectoresScreen extends StatefulWidget {
   const SectoresScreen({super.key});
@@ -22,6 +23,7 @@ class _SectoresScreenState extends State<SectoresScreen> {
   late MinisterioService _ministerioService;
   late CatequistaService _catequistaService;
   bool _isAdmin = false;
+  String _meuId = '';
   List<Sector> _sectores = [];
   bool _loading = true;
   String? _erro;
@@ -34,6 +36,7 @@ class _SectoresScreenState extends State<SectoresScreen> {
     _ministerioService = MinisterioService(auth.token);
     _catequistaService = CatequistaService(auth.token);
     _isAdmin = auth.catequista?.isAdmin ?? false;
+    _meuId = auth.catequista?.id ?? '';
     _carregar();
   }
 
@@ -72,7 +75,8 @@ class _SectoresScreenState extends State<SectoresScreen> {
     final responsavelController = TextEditingController(text: sector?.responsavelNome ?? '');
     DiaSemana? diaSemana = sector?.diaSemana;
     String? ministerioId = sector?.ministerioId;
-    String? responsavelCatequistaId = sector?.responsavelCatequistaId;
+    // Contas com acesso a gerir o sector (a primeira escolhida é a principal)
+    final responsaveisIds = <String>{...(sector?.responsaveisIds ?? const <String>[])};
     final formKey = GlobalKey<FormState>();
 
     final confirmar = await showDialog<bool>(
@@ -138,37 +142,43 @@ class _SectoresScreenState extends State<SectoresScreen> {
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: responsavelController,
-                      enabled: _isAdmin || responsavelCatequistaId == null,
+                      enabled: _isAdmin || responsaveisIds.isEmpty,
                       decoration: const InputDecoration(
                         labelText: 'Responsável pelo sector (opcional)',
                         hintText: 'Nome de quem coordena este sector',
                       ),
                     ),
                     if (_isAdmin) ...[
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String?>(
-                        value: responsavelCatequistaId,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Ligar a uma conta (opcional)',
-                          helperText: 'Dá acesso ao Inventário deste sector a essa pessoa',
+                      const SizedBox(height: 16),
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text('Contas com acesso ao sector', style: TextStyle(fontWeight: FontWeight.w600)),
+                      ),
+                      const SizedBox(height: 2),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Podem gerir membros, presenças e inventário deste sector. Pode haver mais de uma.',
+                          style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                         ),
-                        items: [
-                          const DropdownMenuItem(value: null, child: Text('Nenhuma conta ligada')),
-                          ...catequistas.map((c) => DropdownMenuItem(
-                                value: c.id,
-                                child: Text(c.nome, overflow: TextOverflow.ellipsis),
-                              )),
-                        ],
-                        onChanged: (v) {
-                          setStateDialog(() {
-                            responsavelCatequistaId = v;
-                            if (v != null) {
-                              final escolhido = catequistas.firstWhere((c) => c.id == v);
-                              responsavelController.text = escolhido.nome;
+                      ),
+                      ...catequistas.map(
+                        (c) => CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: responsaveisIds.contains(c.id),
+                          title: Text(c.nome, overflow: TextOverflow.ellipsis),
+                          subtitle: c.aguardaAtribuicao ? const Text('Conta nova, ainda sem atribuição') : null,
+                          onChanged: (marcado) => setStateDialog(() {
+                            if (marcado == true) {
+                              responsaveisIds.add(c.id);
+                              if (responsavelController.text.trim().isEmpty) responsavelController.text = c.nome;
+                            } else {
+                              responsaveisIds.remove(c.id);
                             }
-                          });
-                        },
+                          }),
+                        ),
                       ),
                     ],
                   ],
@@ -200,7 +210,7 @@ class _SectoresScreenState extends State<SectoresScreen> {
           local: localController.text.trim(),
           ministerioId: ministerioId,
           responsavelNome: responsavelController.text.trim(),
-          responsavelCatequistaId: responsavelCatequistaId,
+          responsaveisIds: _isAdmin ? responsaveisIds.toList() : null,
         );
       } else {
         await _service.atualizar(
@@ -211,7 +221,7 @@ class _SectoresScreenState extends State<SectoresScreen> {
           local: localController.text.trim(),
           ministerioId: ministerioId,
           responsavelNome: responsavelController.text.trim(),
-          responsavelCatequistaId: responsavelCatequistaId,
+          responsaveisIds: _isAdmin ? responsaveisIds.toList() : null,
         );
       }
       _carregar();
@@ -225,7 +235,11 @@ class _SectoresScreenState extends State<SectoresScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Apagar sector'),
-        content: Text('Tens a certeza que queres apagar "${sector.nome}"?'),
+        content: Text(
+          'Tens a certeza que queres apagar "${sector.nome}"?\n\n'
+          'Os membros do sector e o histórico das suas presenças também são apagados. '
+          'As fichas das pessoas não são afetadas.',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
           FilledButton(
@@ -278,15 +292,30 @@ class _SectoresScreenState extends State<SectoresScreen> {
                               if (s.local != null) s.local!,
                               if (s.ministerioNome != null) 'Ministério: ${s.ministerioNome}',
                               if (s.responsavelNome != null) 'Responsável: ${s.responsavelNome}',
+                              if (s.responsaveis.isNotEmpty) 'Acesso: ${s.responsaveis.map((r) => r.nome).join(', ')}',
                             ].join(' · ');
+                            final podeGerir = _isAdmin || s.responsaveisIds.contains(_meuId);
                             return ListTile(
                               leading: const CircleAvatar(child: Icon(Icons.groups_2_outlined)),
                               title: Text(s.nome),
                               subtitle: Text(detalhes),
                               isThreeLine: detalhes.length > 45,
+                              onTap: podeGerir
+                                  ? () => Navigator.of(context).push(
+                                        MaterialPageRoute(builder: (_) => SectorHubScreen(sector: s)),
+                                      )
+                                  : null,
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
+                                  if (podeGerir)
+                                    IconButton(
+                                      icon: const Icon(Icons.people_alt_outlined),
+                                      tooltip: 'Membros e presenças',
+                                      onPressed: () => Navigator.of(context).push(
+                                        MaterialPageRoute(builder: (_) => SectorHubScreen(sector: s)),
+                                      ),
+                                    ),
                                   IconButton(
                                     icon: const Icon(Icons.edit_outlined),
                                     tooltip: 'Editar',
