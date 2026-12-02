@@ -126,6 +126,46 @@ class _PautaScreenState extends State<PautaScreen> {
     }
   }
 
+  Future<void> _retirar(ItemPauta item) async {
+    final pauta = _pauta;
+    if (pauta == null) return;
+    final onde = item.faseAtualNome ?? 'outra fase';
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Retirar desta pauta'),
+        content: Text(
+          '${item.catequisandoNome} já não está nesta fase (agora está em $onde).\n\n'
+          'Retirar da pauta de ${pauta.faseNome} de ${pauta.anoLetivo}? '
+          'As presenças dela ficam guardadas, mas deixa de aparecer nesta pauta e nos relatórios desta fase.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Retirar')),
+        ],
+      ),
+    );
+    if (confirmar != true) return;
+    try {
+      await _pautaService.retirar(
+        faseId: pauta.faseId,
+        anoLetivo: pauta.anoLetivo,
+        catequisandoId: item.catequisandoId,
+      );
+      if (!mounted) return;
+      // Tira só este cartão: o que ainda não foi guardado nos outros mantém-se
+      _observacaoControllers.remove(item.catequisandoId)?.dispose();
+      setState(() => pauta.itens.removeWhere((i) => i.catequisandoId == item.catequisandoId));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${item.catequisandoNome} retirada da pauta')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e is ApiException ? e.message : 'Erro ao retirar da pauta';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    }
+  }
+
   Future<void> _imprimir() async {
     if (_pauta == null) return;
     setState(() => _imprimindo = true);
@@ -292,6 +332,25 @@ class _PautaScreenState extends State<PautaScreen> {
                                         ),
                                       ],
                                     ),
+                                    if (item.faseAtualNome != null) ...[
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.swap_horiz, size: 16, color: Colors.orange),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              'Mudou de fase: agora em ${item.faseAtualNome}',
+                                              style: TextStyle(fontSize: 12, color: Colors.orange.shade800),
+                                            ),
+                                          ),
+                                          TextButton(
+                                            onPressed: () => _retirar(item),
+                                            child: const Text('Retirar desta pauta'),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                     const SizedBox(height: 10),
                                     const Text('Comportamento', style: TextStyle(fontSize: 12, color: Colors.black54)),
                                     const SizedBox(height: 4),

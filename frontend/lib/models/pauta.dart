@@ -63,6 +63,10 @@ class ItemPauta {
   Comportamento? comportamento;
   String? observacao;
 
+  /// Fase onde a pessoa está agora, quando já não é esta mas ainda consta na
+  /// pauta por ter presenças marcadas aqui este ano.
+  final String? faseAtualNome;
+
   ItemPauta({
     required this.catequisandoId,
     required this.catequisandoNome,
@@ -73,6 +77,7 @@ class ItemPauta {
     this.situacao,
     this.comportamento,
     this.observacao,
+    this.faseAtualNome,
   });
 
   factory ItemPauta.fromJson(Map<String, dynamic> json) => ItemPauta(
@@ -85,6 +90,7 @@ class ItemPauta {
         situacao: Situacao.fromValor(json['situacao'] as String?),
         comportamento: Comportamento.fromValor(json['comportamento'] as String?),
         observacao: json['observacao'] as String?,
+        faseAtualNome: json['fase_atual_nome'] as String?,
       );
 }
 

@@ -34,6 +34,12 @@ class PautaService {
     return Pauta.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Tira da pauta desta fase quem já mudou para outra fase. Não apaga presenças.
+  Future<void> retirar({required String faseId, int? anoLetivo, required String catequisandoId}) async {
+    final query = anoLetivo != null ? '&ano_letivo=$anoLetivo' : '';
+    await _client.post('/pautas/retirar?fase_id=$faseId$query', {'catequisando_id': catequisandoId});
+  }
+
   Future<Uint8List> baixarPdf({required String faseId, int? anoLetivo}) {
     final query = anoLetivo != null ? '&ano_letivo=$anoLetivo' : '';
     return _client.getBytes('/pautas/pdf?fase_id=$faseId$query');

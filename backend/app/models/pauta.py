@@ -26,6 +26,9 @@ class ItemPautaOut(BaseModel):
     situacao: Optional[Situacao] = None
     comportamento: Optional[Comportamento] = None
     observacao: Optional[str] = None
+    # Preenchido quando a pessoa já não está nesta fase (mudou de fase a meio
+    # do ano mas ainda consta aqui por ter presenças marcadas): a fase onde está agora.
+    fase_atual_nome: Optional[str] = None
 
 
 class ItemPautaBody(BaseModel):
@@ -37,6 +40,10 @@ class ItemPautaBody(BaseModel):
 
 class DefinirPautaRequest(BaseModel):
     situacoes: list[ItemPautaBody]
+
+
+class RetirarDaPautaRequest(BaseModel):
+    catequisando_id: str
 
 
 class PautaOut(BaseModel):

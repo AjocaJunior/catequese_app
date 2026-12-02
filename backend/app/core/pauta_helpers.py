@@ -41,6 +41,8 @@ async def cids_da_fase_no_ano(
     if pauta_doc:
         cids.update((pauta_doc.get("situacoes") or {}).keys())
         cids.update(pauta_doc.get("roster_ids") or [])
+        # Quem foi retirado desta pauta de propósito (mudou de fase e não deve constar aqui)
+        cids.difference_update(pauta_doc.get("excluidos_ids") or [])
     return cids
 
 
@@ -75,6 +77,15 @@ async def montar_pauta(db: AsyncIOMotorDatabase, fase: dict, ano_letivo: int) ->
             if not ano_fechado and c.get("situacao") in SITUACOES_FORA_DA_PAUTA:
                 continue
             docs[str(c["_id"])] = c
+
+    # Nome da fase onde está agora quem já mudou de fase (só no ano em curso;
+    # num ano fechado quase todos já seguiram para outra fase, o que é normal)
+    nomes_fases_atuais: dict[str, str] = {}
+    if not ano_fechado:
+        atuais = {c.get("fase_id") for c in docs.values() if c.get("fase_id") and c.get("fase_id") != fase_id}
+        atuais_oids = [ObjectId(i) for i in atuais if ObjectId.is_valid(i)]
+        if atuais_oids:
+            nomes_fases_atuais = {str(f["_id"]): f["nome"] async for f in db.fases.find({"_id": {"$in": atuais_oids}})}
 
     itens: list[ItemPautaOut] = []
     for c in sorted(docs.values(), key=lambda d: d["nome"].lower()):
@@ -117,6 +128,7 @@ async def montar_pauta(db: AsyncIOMotorDatabase, fase: dict, ano_letivo: int) ->
             situacao=situacao,
             comportamento=comportamento,
             observacao=observacao,
+            fase_atual_nome=nomes_fases_atuais.get(c.get("fase_id")) if c.get("fase_id") != fase_id else None,
         ))
 
     return PautaOut(
