@@ -25,6 +25,8 @@ class _FasesScreenState extends State<FasesScreen> {
   bool _loading = true;
   String? _erro;
 
+  bool _carregouInicial = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -32,6 +34,11 @@ class _FasesScreenState extends State<FasesScreen> {
     _service = FaseService(auth.token);
     _catequistaService = CatequistaService(auth.token);
     _isAdmin = auth.catequista?.isAdmin ?? false;
+    // Só carrega uma vez: didChangeDependencies volta a correr quando o
+    // MediaQuery muda (ex.: teclado do telemóvel a abrir) e isso recarregava
+    // o ecrã, fechando o teclado e o campo em edição.
+    if (_carregouInicial) return;
+    _carregouInicial = true;
     _carregar();
   }
 

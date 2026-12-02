@@ -41,6 +41,8 @@ class _InventarioScreenState extends State<InventarioScreen> {
     return _meusSectores.any((s) => s.id == item.sectorId);
   }
 
+  bool _carregouInicial = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -49,6 +51,11 @@ class _InventarioScreenState extends State<InventarioScreen> {
     _sectorService = SectorService(auth.token);
     _isAdmin = auth.catequista?.isAdmin ?? false;
     _meusSectores = auth.catequista?.sectoresResponsavel ?? [];
+    // Só carrega uma vez: didChangeDependencies volta a correr quando o
+    // MediaQuery muda (ex.: teclado do telemóvel a abrir) e isso recarregava
+    // o ecrã, fechando o teclado e o campo em edição.
+    if (_carregouInicial) return;
+    _carregouInicial = true;
     _carregar();
   }
 

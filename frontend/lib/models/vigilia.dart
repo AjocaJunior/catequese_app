@@ -34,6 +34,9 @@ class ParticipanteVigilia {
   final String id;
   final int ordem;
   final String nome;
+  // Opcionais: quem não os tem (ou foi registado antes de existirem) fica sem valor
+  final String? contacto;
+  final String? comunidade;
   final String chegadaHora;
   final String? saidaHora;
 
@@ -41,6 +44,8 @@ class ParticipanteVigilia {
     required this.id,
     required this.ordem,
     required this.nome,
+    this.contacto,
+    this.comunidade,
     required this.chegadaHora,
     this.saidaHora,
   });
@@ -51,6 +56,8 @@ class ParticipanteVigilia {
         id: json['id'] as String,
         ordem: (json['ordem'] as num).toInt(),
         nome: json['nome'] as String,
+        contacto: json['contacto'] as String?,
+        comunidade: json['comunidade'] as String?,
         chegadaHora: json['chegada_hora'] as String,
         saidaHora: json['saida_hora'] as String?,
       );

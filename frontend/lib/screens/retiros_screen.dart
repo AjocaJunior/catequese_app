@@ -25,12 +25,19 @@ class _RetirosScreenState extends State<RetirosScreen> {
   String? _aImprimirId;
   String? _aPartilharId;
 
+  bool _carregouInicial = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final auth = context.read<AuthService>();
     _service = RetiroService(auth.token);
     _isAdmin = auth.catequista?.isAdmin ?? false;
+    // Só carrega uma vez: didChangeDependencies volta a correr quando o
+    // MediaQuery muda (ex.: teclado do telemóvel a abrir) e isso recarregava
+    // o ecrã, fechando o teclado e o campo em edição.
+    if (_carregouInicial) return;
+    _carregouInicial = true;
     _carregar();
   }
 

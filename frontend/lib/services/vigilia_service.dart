@@ -43,9 +43,18 @@ class VigiliaService {
   /// A hora de chegada é gravada pelo servidor no momento em que o nome é
   /// adicionado. Se já existir alguém com o mesmo nome o servidor responde 409
   /// (ApiException.statusCode == 409); com [forcar] adiciona na mesma.
-  Future<ParticipanteVigilia> adicionar(String vigiliaId, String nome, {bool forcar = false}) async {
+  /// [contacto] e [comunidade] são opcionais.
+  Future<ParticipanteVigilia> adicionar(
+    String vigiliaId,
+    String nome, {
+    String? contacto,
+    String? comunidade,
+    bool forcar = false,
+  }) async {
     final resposta = await _client.post('/vigilias/$vigiliaId/participantes', {
       'nome': nome,
+      if (contacto != null && contacto.isNotEmpty) 'contacto': contacto,
+      if (comunidade != null && comunidade.isNotEmpty) 'comunidade': comunidade,
       if (forcar) 'forcar': true,
     });
     return ParticipanteVigilia.fromJson(resposta as Map<String, dynamic>);
@@ -60,15 +69,24 @@ class VigiliaService {
     return ParticipanteVigilia.fromJson(resposta as Map<String, dynamic>);
   }
 
-  Future<ParticipanteVigilia> renomear(
+  /// Corrige os dados de um participante. Só se envia o que mudou; um
+  /// [contacto] ou [comunidade] vazio ("") apaga o valor que lá estava.
+  Future<ParticipanteVigilia> editar(
     String vigiliaId,
-    String participanteId,
-    String nome, {
+    String participanteId, {
+    String? nome,
+    String? contacto,
+    String? comunidade,
     bool forcar = false,
   }) async {
     final resposta = await _client.patch(
       '/vigilias/$vigiliaId/participantes/$participanteId',
-      {'nome': nome, if (forcar) 'forcar': true},
+      {
+        if (nome != null) 'nome': nome,
+        if (contacto != null) 'contacto': contacto,
+        if (comunidade != null) 'comunidade': comunidade,
+        if (forcar) 'forcar': true,
+      },
     );
     return ParticipanteVigilia.fromJson(resposta as Map<String, dynamic>);
   }

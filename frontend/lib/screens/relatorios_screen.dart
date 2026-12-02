@@ -32,11 +32,18 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
   bool _imprimindo = false;
   String? _erro;
 
+  bool _carregouInicial = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final auth = context.read<AuthService>();
     _service = RelatorioService(auth.token);
+    // Só carrega uma vez: didChangeDependencies volta a correr quando o
+    // MediaQuery muda (ex.: teclado do telemóvel a abrir) e isso recarregava
+    // o ecrã, fechando o teclado e o campo em edição.
+    if (_carregouInicial) return;
+    _carregouInicial = true;
     _carregarAnos();
   }
 

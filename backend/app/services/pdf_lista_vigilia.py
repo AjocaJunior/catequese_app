@@ -1,4 +1,5 @@
 import io
+import re
 from datetime import date, datetime
 from xml.sax.saxutils import escape
 
@@ -21,6 +22,18 @@ from app.services.pdf_comum import (
 )
 
 
+def _contacto_para_pdf(contacto: str | None) -> str:
+    """Escapa o texto e impede que um número de telefone se parta a meio
+    ("84 123 / 4567"): os espaços dentro de cada número não quebram a linha; só
+    quebra junto a "/", "," ou ";" (quando há mais de um número)."""
+    if not contacto:
+        return ""
+    partes = re.split(r"(\s*[/,;]\s*)", contacto)  # os separadores ficam nas posições ímpares
+    return "".join(
+        escape(parte if i % 2 else parte.replace(" ", " ")) for i, parte in enumerate(partes)
+    )
+
+
 def gerar_pdf_lista_vigilia(
     titulo: str,
     dia: date,
@@ -28,8 +41,9 @@ def gerar_pdf_lista_vigilia(
     participantes: list[ParticipanteVigiliaOut],
     gerado_em: datetime | None = None,
 ) -> bytes:
-    """Lista de participantes de uma vigília: Ord., Nome, Hora Chegada e Hora Saída.
-    A hora de saída é opcional — fica em branco para quem não a teve registada.
+    """Lista de participantes de uma vigília: Ord., Nome, Contacto, Comunidade,
+    Hora Chegada e Hora Saída. Contacto, comunidade e hora de saída são
+    opcionais — ficam em branco quando não foram registados.
     `gerado_em` deve vir já na hora de Moçambique."""
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -88,6 +102,8 @@ def gerar_pdf_lista_vigilia(
     dados_tabela = [[
         _c("Ord.", estilo_cabecalho),
         _c("NOME", estilo_cabecalho_esq),
+        _c("CONTACTO", estilo_cabecalho_esq),
+        _c("COMUNIDADE", estilo_cabecalho_esq),
         _c("HORA CHEGADA", estilo_cabecalho),
         _c("HORA SAÍDA", estilo_cabecalho),
     ]]
@@ -95,16 +111,30 @@ def gerar_pdf_lista_vigilia(
         dados_tabela.append([
             _c(str(p.ordem)),
             _c(escape(p.nome), estilo_celula_esq),
+            _c(_contacto_para_pdf(p.contacto), estilo_celula_esq),
+            _c(escape(p.comunidade or ""), estilo_celula_esq),
             _c(p.chegada_hora),
             _c(p.saida_hora or ""),  # opcional: em branco quando não foi registada
         ])
     if not participantes:
-        dados_tabela.append([_c("—"), _c("Ainda sem participantes registados", estilo_celula_esq), _c("—"), _c("")])
+        dados_tabela.append([
+            _c("—"), _c("Ainda sem participantes registados", estilo_celula_esq),
+            _c(""), _c(""), _c("—"), _c(""),
+        ])
 
-    col_ord = 1.4 * cm
-    col_hora = 3.4 * cm
-    col_nome = doc.width - col_ord - 2 * col_hora
-    tabela = Table(dados_tabela, colWidths=[col_ord, col_nome, col_hora, col_hora], repeatRows=1)
+    # Largura total ≈ 17 cm (A4 com margens de 2 cm). O nome ocupa o que sobra e
+    # quebra em duas linhas se for comprido. As larguras fixas medem-se pelo
+    # texto mais largo de cada coluna: "CHEGADA" (cabeçalho) e "+258 84 123 4567".
+    col_ord = 1.1 * cm
+    col_contacto = 3.1 * cm
+    col_comunidade = 3.2 * cm
+    col_hora = 2.3 * cm
+    col_nome = doc.width - col_ord - col_contacto - col_comunidade - 2 * col_hora
+    tabela = Table(
+        dados_tabela,
+        colWidths=[col_ord, col_nome, col_contacto, col_comunidade, col_hora, col_hora],
+        repeatRows=1,
+    )
     estilo_tabela = [
         ("BACKGROUND", (0, 0), (-1, 0), COR_AZUL_ESCURO),
         ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#DDDDDD")),

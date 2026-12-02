@@ -18,6 +18,8 @@ class VigiliaUpdate(BaseModel):
 
 class ParticipanteVigiliaCreate(BaseModel):
     nome: str = Field(..., min_length=2, max_length=150)
+    contacto: Optional[str] = Field(None, max_length=40, description="Telefone; opcional")
+    comunidade: Optional[str] = Field(None, max_length=80, description="Comunidade de origem; opcional")
     forcar: bool = Field(
         False,
         description="Adicionar mesmo que já exista alguém com o mesmo nome (duas pessoas com o mesmo nome)",
@@ -26,6 +28,8 @@ class ParticipanteVigiliaCreate(BaseModel):
 
 class ParticipanteVigiliaUpdate(BaseModel):
     nome: Optional[str] = Field(None, min_length=2, max_length=150, description="Corrigir o nome")
+    contacto: Optional[str] = Field(None, max_length=40, description="Vazio (ou null) apaga o contacto")
+    comunidade: Optional[str] = Field(None, max_length=80, description="Vazio (ou null) apaga a comunidade")
     saida: Optional[bool] = Field(
         None,
         description="true = marca a hora de saída agora; false = anula a hora de saída",
@@ -37,6 +41,8 @@ class ParticipanteVigiliaOut(BaseModel):
     id: str
     ordem: int
     nome: str
+    contacto: Optional[str] = None
+    comunidade: Optional[str] = None
     chegada_em: datetime
     saida_em: Optional[datetime] = None
     # Hora de Moçambique (UTC+2) já formatada, para o ecrã e o PDF mostrarem o mesmo

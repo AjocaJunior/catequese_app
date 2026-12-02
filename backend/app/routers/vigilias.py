@@ -73,6 +73,11 @@ def _chave_nome(nome: str) -> str:
     return "".join(ch for ch in base if unicodedata.category(ch) != "Mn")
 
 
+def _texto_opcional(valor: str | None) -> str | None:
+    """Contacto/comunidade: sem espaços a mais; vazio fica sem valor (None)."""
+    return _nome_limpo(valor or "") or None
+
+
 def _validar_nome(nome: str) -> str:
     limpo = _nome_limpo(nome)
     if len(limpo) < 2:
@@ -115,6 +120,9 @@ def _participante_out(doc: dict, ordem: int) -> ParticipanteVigiliaOut:
         id=str(doc["_id"]),
         ordem=ordem,
         nome=doc["nome"],
+        # Participantes registados antes destes campos existirem não os têm
+        contacto=doc.get("contacto"),
+        comunidade=doc.get("comunidade"),
         chegada_em=_utc(doc["chegada_em"]),
         saida_em=_utc(saida) if saida else None,
         chegada_hora=_hora(doc["chegada_em"]),
@@ -156,10 +164,12 @@ async def _verificar_repetido(
         filtro["_id"] = {"$ne": ignorar_id}
     existente = await db.vigilia_participantes.find_one(filtro)
     if existente is not None:
+        # A comunidade ajuda o acolhedor a decidir se é a mesma pessoa
+        onde = f" ({existente['comunidade']})" if existente.get("comunidade") else ""
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                f"'{existente['nome']}' já está na lista (chegou às {_hora(existente['chegada_em'])}). "
+                f"'{existente['nome']}'{onde} já está na lista (chegou às {_hora(existente['chegada_em'])}). "
                 "Se for outra pessoa com o mesmo nome, confirma para adicionar."
             ),
         )
@@ -284,6 +294,8 @@ async def adicionar_participante(
         "vigilia_id": vigilia_id,
         "nome": nome,
         "nome_normalizado": _chave_nome(nome),
+        "contacto": _texto_opcional(dados.contacto),
+        "comunidade": _texto_opcional(dados.comunidade),
         "chegada_em": _agora(),
         "saida_em": None,
         "criado_por": utilizador.id,
@@ -301,9 +313,11 @@ async def atualizar_participante(
     db: AsyncIOMotorDatabase = Depends(get_database),
     utilizador: CatequistaOut = Depends(_acesso_vigilias),
 ):
-    """Marca ou anula a hora de saída (só para quem os acolhedores quiserem) ou corrige o nome."""
+    """Marca ou anula a hora de saída (só para quem os acolhedores quiserem) ou
+    corrige o nome, o contacto e a comunidade."""
     await _obter_vigilia(db, vigilia_id)
-    if dados.nome is None and dados.saida is None:
+    enviados = dados.model_fields_set  # distingue "não enviado" de "enviado vazio" (que apaga)
+    if dados.nome is None and dados.saida is None and not ({"contacto", "comunidade"} & enviados):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nada para atualizar")
 
     oid = object_id_or_404(participante_id)
@@ -314,10 +328,17 @@ async def atualizar_participante(
     alteracoes: dict = {}
     if dados.nome is not None:
         nome = _validar_nome(dados.nome)
-        if not dados.forcar:
+        chave = _chave_nome(nome)
+        # Só confere repetidos se o nome mudou de facto: quem já foi aceite como
+        # "outra pessoa com o mesmo nome" pode ter o contacto corrigido sem novo aviso
+        if chave != doc.get("nome_normalizado") and not dados.forcar:
             await _verificar_repetido(db, vigilia_id, nome, ignorar_id=oid)
         alteracoes["nome"] = nome
-        alteracoes["nome_normalizado"] = _chave_nome(nome)
+        alteracoes["nome_normalizado"] = chave
+    if "contacto" in enviados:
+        alteracoes["contacto"] = _texto_opcional(dados.contacto)
+    if "comunidade" in enviados:
+        alteracoes["comunidade"] = _texto_opcional(dados.comunidade)
     if dados.saida is True and not doc.get("saida_em"):
         # Se já tem hora de saída, um segundo toque não a altera
         alteracoes["saida_em"] = _agora()

@@ -56,6 +56,8 @@ class _PautaScreenState extends State<PautaScreen> {
     super.dispose();
   }
 
+  bool _carregouInicial = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -64,6 +66,11 @@ class _PautaScreenState extends State<PautaScreen> {
     _pautaService = PautaService(auth.token);
     _isAdmin = auth.catequista?.isAdmin ?? false;
     _meuId = auth.catequista?.id;
+    // Só carrega uma vez: didChangeDependencies volta a correr quando o
+    // MediaQuery muda (ex.: teclado do telemóvel a abrir) e isso recarregava
+    // o ecrã, fechando o teclado e o campo em edição.
+    if (_carregouInicial) return;
+    _carregouInicial = true;
     _carregarFases();
   }
 

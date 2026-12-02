@@ -26,9 +26,16 @@ class _ImportarCatequisandosScreenState extends State<ImportarCatequisandosScree
   ImportacaoResultado? _resultado;
   String? _erro;
 
+  bool _carregouInicial = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Só carrega uma vez: didChangeDependencies volta a correr quando o
+    // MediaQuery muda (ex.: teclado do telemóvel a abrir) e isso recarregava
+    // o ecrã, fechando o teclado e o campo em edição.
+    if (_carregouInicial) return;
+    _carregouInicial = true;
     _carregarFases();
   }
 

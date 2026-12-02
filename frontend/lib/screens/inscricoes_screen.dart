@@ -63,6 +63,8 @@ class _InscricoesScreenState extends State<InscricoesScreen> {
 
   bool get _exigeFase => _tipo != _TipoInscricao.ficha;
 
+  bool _carregouInicial = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -72,6 +74,11 @@ class _InscricoesScreenState extends State<InscricoesScreen> {
     _faseService = FaseService(auth.token);
     _relatorioService = RelatorioService(auth.token);
     _isAdmin = auth.catequista?.isAdmin ?? false;
+    // Só carrega uma vez: didChangeDependencies volta a correr quando o
+    // MediaQuery muda (ex.: teclado do telemóvel a abrir) e isso recarregava
+    // o ecrã, fechando o teclado e o campo em edição.
+    if (_carregouInicial) return;
+    _carregouInicial = true;
     _carregar();
   }
 
@@ -82,11 +89,15 @@ class _InscricoesScreenState extends State<InscricoesScreen> {
     super.dispose();
   }
 
-  Future<void> _carregar() async {
-    setState(() {
-      _loading = true;
-      _erro = null;
-    });
+  /// [silencioso]: recarrega os dados sem trocar o ecrã por um spinner, para
+  /// não destruir o formulário (e fechar o teclado) a meio de uma edição.
+  Future<void> _carregar({bool silencioso = false}) async {
+    if (!silencioso) {
+      setState(() {
+        _loading = true;
+        _erro = null;
+      });
+    }
     try {
       final todas = await _caixaService.listar(tipo: TipoTransacao.receita);
       final historico = todas.where((t) => _categoriasConhecidas.contains(t.categoria)).toList();
@@ -110,9 +121,14 @@ class _InscricoesScreenState extends State<InscricoesScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _erro = e is ApiException ? e.message : 'Erro ao carregar');
+      final msg = e is ApiException ? e.message : 'Erro ao carregar';
+      if (silencioso) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      } else {
+        setState(() => _erro = msg);
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && !silencioso) setState(() => _loading = false);
     }
   }
 
@@ -155,7 +171,7 @@ class _InscricoesScreenState extends State<InscricoesScreen> {
         _catequisandoSelecionado = null;
         _faseSelecionada = null;
       });
-      _carregar();
+      _carregar(silencioso: true);
     } catch (e) {
       if (!mounted) return;
       final msg = e is ApiException ? e.message : 'Erro ao registar';
@@ -204,7 +220,7 @@ class _InscricoesScreenState extends State<InscricoesScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Registo de ${t.catequisandoNome ?? "—"} atualizado')),
       );
-      _carregar();
+      _carregar(silencioso: true);
     } catch (e) {
       if (!mounted) return;
       final msg = e is ApiException ? e.message : 'Erro ao atualizar';
@@ -237,7 +253,7 @@ class _InscricoesScreenState extends State<InscricoesScreen> {
       await _caixaService.apagar(t.id);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Registo apagado')));
-      _carregar();
+      _carregar(silencioso: true);
     } catch (e) {
       if (!mounted) return;
       final msg = e is ApiException ? e.message : 'Erro ao apagar';
@@ -283,7 +299,7 @@ class _InscricoesScreenState extends State<InscricoesScreen> {
           : _erro != null
               ? Center(child: Text(_erro!))
               : RefreshIndicator(
-                  onRefresh: _carregar,
+                  onRefresh: () => _carregar(silencioso: true),
                   child: Center(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(maxWidth: isWide ? 720 : double.infinity),
@@ -306,7 +322,8 @@ class _InscricoesScreenState extends State<InscricoesScreen> {
                                       Autocomplete<Catequisando>(
                                         displayStringForOption: (c) => c.nome,
                                         optionsBuilder: (v) {
-                                          if (v.text.isEmpty) return const Iterable<Catequisando>.empty();
+                                          // Campo vazio: mostra a lista toda ao tocar no campo.
+                                          if (v.text.isEmpty) return _catequisandos;
                                           return _catequisandos
                                               .where((c) => c.nome.toLowerCase().contains(v.text.toLowerCase()));
                                         },
