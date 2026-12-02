@@ -71,7 +71,7 @@ class VigiliaService {
 
   /// Corrige os dados de um participante. Só se envia o que mudou; um
   /// [contacto] ou [comunidade] vazio ("") apaga o valor que lá estava.
-  Future<ParticipanteVigilia> editar(
+  Future<ParticipanteVigilia> editarParticipante(
     String vigiliaId,
     String participanteId, {
     String? nome,

@@ -251,7 +251,7 @@ class _VigiliaScreenState extends State<VigiliaScreen> {
     final mudouComunidade = novo.comunidade != (p.comunidade ?? '');
     if (!mudouNome && !mudouContacto && !mudouComunidade) return;
 
-    Future<ParticipanteVigilia> enviar({bool forcar = false}) => _service.editar(
+    Future<ParticipanteVigilia> enviar({bool forcar = false}) => _service.editarParticipante(
           widget.vigilia.id,
           p.id,
           nome: mudouNome ? novo.nome : null,
